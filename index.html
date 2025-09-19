@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análise de Futebol com Vídeo em Tempo Real</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Variáveis de cores com bom contraste */
+        :root {
+            --verde-campo: #2e8b57;
+            --verde-escuro: #1d5c38;
+            --branco: #ffffff;
+            --preto: #000000;
+            --cinza-claro: #f4f4f4;
+            --cinza-escuro: #555;
+            --azul: #1e90ff;
+            --azul-escuro: #0066cc;
+            --vermelho: #dc143c;
+            --vermelho-escuro: #a50c2d;
+            --amarelo: #ffd700;
+            --laranja: #ff8c00;
+            --foco: #ffbf00;
+            --texto: #333;
+            --fundo: #f9f9f9;
+            --roxo: #8a2be2;
+            --rosa: #ff1493;
+            --ciano: #00ced1;
+        }
+        
+        /* Modo de alto contraste */
+        @media (prefers-contrast: high) {
+            :root {
+                --verde-campo: #005a30;
+                --verde-escuro: #003d20;
+                --branco: #ffffff;
+                --preto: #000000;
+                --cinza-claro: #e0e0e0;
+                --cinza-escuro: #333;
+                --azul: #0047ab;
+                --azul-escuro: #002d62;
+                --vermelho: #b22222;
+                --vermelho-escuro: #8b0000;
+                --amarelo: #ffcc00;
+                --laranja: #ff8c00;
+                --foco: #ffff00;
+                --texto: #000;
+                --fundo: #fff;
+            }
+            
+            body {
+                background: var(--fundo);
+                color: var(--texto);
+                font-weight: bold;
+            }
+            
+            .stats-panel, .action-buttons, header {
+                border: 3px solid var(--preto);
+            }
+        }
+        
+        /* Modo escuro */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --texto: #f0f0f0;
+                --fundo: #1a1a1a;
+                --cinza-claro: #444;
+                --cinza-escuro: #888;
+            }
+            
+            body {
+                background: linear-gradient(135deg, #0a1428, #1a3468);
+                color: var(--texto);
+            }
+            
+            .stats-panel {
+                background: rgba(0, 0, 0, 0.8);
+            }
+            
+            .action-buttons, header {
+                background: rgba(0, 0, 0, 0.8);
+            }
+        }
+        
+        /* Estilos base */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #006400, #228B22, #32CD32);
+            color: var(--branco);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 20px;
+            font-size: 16px;
+            position: relative;
+            overflow-x: hidden;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 100, 0, 0.7), rgba(0, 100, 0, 0.7)),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cpath d='M0,0 L100,100 M100,0 L0,100' stroke='%23ffffff' stroke-width='1' opacity='0.1'/%3E%3Ccircle cx='50' cy='50' r='40' stroke='%23ffffff' stroke-width='1' fill='none' opacity='0.1'/%3E%3C/svg%3E");
+            background-size: 100px 100px, 200px 200px;
+            z-index: -1;
+        }
+        
+        .skip-link {
+            position: absolute;
+            top: -40px;
+            left: 10px;
+            background: var(--foco);
+            color: var(--preto);
+            padding: 8px;
+            z-index: 1000;
+            border-radius: 0 0 4px 4px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        
+        .skip-link:focus {
+            top: 0;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .accessibility-controls {
+            display: flex;
+            justify-content: flex-end;
+            gap: 15px;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 8px;
+        }
+        
+        .accessibility-btn {
+            background: var(--cinza-escuro);
+            border: none;
+            color: var(--branco);
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.3s ease;
+        }
+        
+        .accessibility-btn:hover, .accessibility-btn:focus {
+            background: var(--azul);
+            transform: scale(1.05);
+        }
+        
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" opacity="0.1"><circle cx="50" cy="50" r="40" stroke="white" stroke-width="2" fill="none" /><path d="M10,50 L90,50 M50,10 L50,90" stroke="white" stroke-width="2" /></svg>');
+            background-size: 100px 100px;
+        }
+        
+        .match-info {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            z-index: 1;
+        }
+        
+        .league {
+            font-size: 18px;
+            color: var(--amarelo);
+            font-weight: bold;
+        }
+        
+        .match-date {
+            font-size: 14px;
+            color: var(--cinza-claro);
+        }
+        
+        .stadium {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+        
+        .scoreboard {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 600px;
+            padding: 15px 25px;
+            background: linear-gradient(to right, var(--azul-escuro), var(--vermelho-escuro));
+            border-radius: 12px;
+            color: var(--branco);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+            z-index: 1;
+        }
+        
+        .team {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .team-emblem {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 28px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            border: 3px solid;
+            transition: transform 0.3s;
+            background-size: cover;
+            background-position: center;
+        }
+        
+        .team-emblem:hover {
+            transform: scale(1.1);
+        }
+        
+        .team-emblem.home {
+            border-color: var(--azul);
+            background-image: url('https://logodetimes.com/times/flamengo/logo-flamengo-256.png');
+        }
+        
+        .team-emblem.away {
+            border-color: var(--vermelho);
+            background-image: url('https://logodetimes.com/times/palmeiras/logo-palmeiras-256.png');
+        }
+        
+        .team-name {
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+        }
+        
+        .score {
+            font-size: 46px;
+            font-weight: bold;
+            margin: 0 25px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .match-time {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 15px;
+            border-radius: 10px;
+        }
+        
+        .time {
+            font-size: 28px;
+            font-weight: bold;
+            color: var(--amarelo);
+        }
+        
+        .period {
+            font-size: 14px;
+            color: var(--cinza-claro);
+        }
+        
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+        
+        .field-container {
+            position: relative;
+            background-color: var(--verde-campo);
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+            height: 550px;
+        }
+        
+        .soccer-field {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: linear-gradient(to bottom, #2e8b57, #3cb371);
+            border: 4px solid var(--branco);
+        }
+        
+        /* Elementos do campo de futebol */
+        .field-marking {
+            position: absolute;
+            border: 2px solid var(--branco);
+            background-color: transparent;
+        }
+        
+        .center-circle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 150px;
+            height: 150px;
+            border: 2px solid var(--branco);
+            border-radius: 50%;
+        }
+        
+        .center-spot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 12px;
+            height: 12px;
+            background-color: var(--branco);
+            border-radius: 50%;
+        }
+        
+        .penalty-area {
+            position: absolute;
+            width: 160px;
+            height: 350px;
+            border: 2px solid var(--branco);
+        }
+        
+        .penalty-area.left {
+            top: 100px;
+            left: 0;
+            border-right: none;
+        }
+        
+        .penalty-area.right {
+            top: 100px;
+            right: 0;
+            border-left: none;
+        }
+        
+        .goal-area {
+            position: absolute;
+            width: 70px;
+            height: 200px;
+            border: 2px solid var(--branco);
+        }
+        
+        .goal-area.left {
+            top: 175px;
+            left: 0;
+            border-right: none;
+        }
+        
+        .goal-area.right {
+            top: 175px;
+            right: 0;
+            border-left: none;
+        }
+        
+        .goal {
+            position: absolute;
+            width: 6px;
+            height: 70px;
+            background-color: var(--branco);
+        }
+        
+        .goal.left {
+            top: 240px;
+            left: 0;
+        }
+        
+        .goal.right {
+            top: 240px;
+            right: 0;
+        }
+        
+        .player-marker {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid var(--branco);
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 12px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+        
+        .player-marker:hover, .player-marker:focus {
+            transform: scale(1.3);
+            z-index: 10;
+            outline: 2px solid var(--foco);
+        }
+        
+        .player-marker.home {
+            background-color: var(--azul);
+        }
+        
+        .player-marker.away {
+            background-color: var(--vermelho);
+        }
+        
+        .stats-panel {
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .stats-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 15px;
+            border-bottom: 2px solid var(--cinza-escuro);
+        }
+        
+        .stats-title {
+            font-size: 22px;
+            font-weight: bold;
+            color: var(--amarelo);
+        }
+        
+        .stats-toggle {
+            background: var(--cinza-escuro);
+            border: none;
+            color: var(--branco);
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        .stats-toggle:hover, .stats-toggle:focus {
+            background: var(--azul);
+            outline: 2px solid var(--foco);
+        }
+        
+        .stats-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            transition: transform 0.3s;
+        }
+        
+        .stat-item:hover, .stat-item:focus-within {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.15);
+            outline: 1px solid var(--foco);
+        }
+        
+        .stat-value {
+            font-size: 26px;
+            font-weight: bold;
+            color: var(--branco);
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            font-size: 14px;
+            color: var(--cinza-claro);
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+        }
+        
+        .progress-home {
+            background: var(--azul);
+        }
+        
+        .progress-away {
+            background: var(--vermelho);
+        }
+        
+        .player-stats {
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 10px;
+        }
+        
+        .player-stats h4 {
+            margin-bottom: 10px;
+            color: var(--amarelo);
+        }
+        
+        .player-stats ul {
+            list-style-type: none;
+        }
+        
+        .player-stats li {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .action-buttons {
+            display: flex;
+            justify-content: space-around;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px 25px;
+            background: linear-gradient(135deg, var(--azul-escuro), var(--azul));
+            color: var(--branco);
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            min-width: 110px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        .btn:nth-child(2) {
+            background: linear-gradient(135deg, var(--vermelho-escuro), var(--vermelho));
+        }
+        
+        .btn:nth-child(3) {
+            background: linear-gradient(135deg, var(--verde-escuro), var(--verde-campo));
+        }
+        
+        .btn:nth-child(4) {
+            background: linear-gradient(135deg, var(--roxo), #9370db);
+        }
+        
+        .btn:nth-child(5) {
+            background: linear-gradient(135deg, var(--laranja), var(--amarelo));
+        }
+        
+        .btn:hover, .btn:focus {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+            outline: 2px solid var(--foco);
+        }
+        
+        .btn i {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        
+        .btn span {
+            font-size: 14px;
+        }
+        
+        /* Estilos para foco visível */
+        *:focus {
+            outline: 2px solid var(--foco);
+            outline-offset: 2px;
+        }
+        
+        /* Modal para detalhes do jogador */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-content {
+            background: linear-gradient(135deg, var(--azul-escuro), var(--roxo));
+            border-radius: 15px;
+            padding: 25px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+        
+        .close-modal {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 24px;
+            cursor: pointer;
+            color: var(--branco);
+            background: transparent;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .close-modal:hover, .close-modal:focus {
+            background: rgba(255, 255, 255, 0.2);
+            outline: 2px solid var(--foco);
+        }
+        
+        .player-detail {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .player-photo {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: var(--cinza-claro);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px;
+            color: var(--cinza-escuro);
+            border: 4px solid;
+        }
+        
+        .player-info {
+            text-align: center;
+        }
+        
+        .player-name {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .player-position {
+            color: var(--cinza-claro);
+            margin-bottom: 15px;
+        }
+        
+        .player-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            width: 100%;
+        }
+        
+        .player-stat {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .player-stat-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--amarelo);
+        }
+        
+        .player-stat-label {
+            font-size: 12px;
+            color: var(--cinza-claro);
+        }
+        
+        /* Animações reduzidas para quem prefere */
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+            
+            .player-marker:hover, .player-marker:focus,
+            .btn:hover, .btn:focus,
+            .stat-item:hover, .stat-item:focus-within {
+                transform: none;
+            }
+            
+            .animated-icon, .live-badge, .video-thumbnail::after {
+                animation: none !important;
+            }
+        }
+        
+        /* Animações */
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        @keyframes highlight {
+            0% { background-color: normal; }
+            50% { background-color: var(--amarelo); }
+            100% { background-color: normal; }
+        }
+        
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {transform: translateY(0);}
+            40% {transform: translateY(-20px);}
+            60% {transform: translateY(-10px);}
+        }
+        
+        @keyframes shake {
+            0%, 100% {transform: translateX(0);}
+            10%, 30%, 50%, 70%, 90% {transform: translateX(-5px);}
+            20%, 40%, 60%, 80% {transform: translateX(5px);}
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        @keyframes beat {
+            0%, 50%, 100% { transform: scale(1); }
+            25%, 75% { transform: scale(1.1); }
+        }
+        
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        .highlight {
+            animation: highlight 1.5s ease;
+        }
+        
+        .bounce {
+            animation: bounce 2s infinite;
+        }
+        
+        .shake {
+            animation: shake 0.5s;
+        }
+        
+        .spin {
+            animation: spin 2s linear infinite;
+        }
+        
+        .float {
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        .beat {
+            animation: beat 1.5s ease-in-out infinite;
+        }
+        
+        /* Ícones animados */
+        .animated-icon {
+            display: inline-block;
+        }
+        
+        .live-badge {
+            background: var(--vermelho);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+            animation: pulse 1.5s infinite;
+        }
+        
+        /* Vídeo Section */
+        .video-section {
+            margin: 25px 0;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+        }
+        
+        .video-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            position: relative;
+        }
+        
+        .video-title {
+            font-size: 22px;
+            font-weight: bold;
+            color: var(--amarelo);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .video-container {
+            position: relative;
+            width: 100%;
+            border-radius: 10px;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .video-player {
+            width: 100%;
+            max-width: 640px;
+            height: 360px;
+            border: none;
+            border-radius: 10px;
+        }
+        
+        .video-controls {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+        }
+        
+        .video-control-btn {
+            background: var(--cinza-escuro);
+            border: none;
+            color: var(--branco);
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .video-control-btn:hover, .video-control-btn:focus {
+            background: var(--azul);
+            outline: 2px solid var(--foco);
+        }
+        
+        .video-meta {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+            color: var(--cinza-claro);
+            font-size: 14px;
+        }
+        
+        /* Formas de contato */
+        .contact-section {
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 25px;
+            text-align: center;
+        }
+        
+        .contact-title {
+            font-size: 22px;
+            font-weight: bold;
+            color: var(--amarelo);
+            margin-bottom: 15px;
+        }
+        
+        .contact-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .contact-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px;
+            background: linear-gradient(135deg, var(--rosa), var(--roxo));
+            color: var(--branco);
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            min-width: 90px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            text-decoration: none;
+        }
+        
+        .contact-btn:nth-child(2) {
+            background: linear-gradient(135deg, var(--azul), var(--ciano));
+        }
+        
+        .contact-btn:nth-child(3) {
+            background: linear-gradient(135deg, var(--verde-campo), var(--verde-escuro));
+        }
+        
+        .contact-btn:nth-child(4) {
+            background: linear-gradient(135deg, var(--laranja), var(--amarelo));
+        }
+        
+        .contact-btn:hover, .contact-btn:focus {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+            outline: 2px solid var(--foco);
+        }
+        
+        .contact-btn i {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        
+        .contact-btn span {
+            font-size: 14px;
+        }
+        
+        /* Responsividade */
+        @media (max-width: 1024px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-content {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+        
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                gap: 20px;
+            }
+            
+            .scoreboard {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .team {
+                flex-direction: column;
+                text-align: center;
+            }
+            
+            .stats-content {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .action-buttons {
+                justify-content: center;
+            }
+            
+            .btn {
+                min-width: 90px;
+                padding: 12px 20px;
+            }
+            
+            .accessibility-controls {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            
+            .video-player {
+                height: 250px;
+            }
+            
+            .contact-buttons {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .stats-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .btn {
+                min-width: 70px;
+                padding: 10px 15px;
+            }
+            
+            .btn i {
+                font-size: 20px;
+            }
+            
+            .btn span {
+                font-size: 12px;
+            }
+            
+            body {
+                font-size: 14px;
+                padding: 10px;
+            }
+            
+            .container {
+                padding: 10px;
+            }
+            
+            .video-player {
+                height: 200px;
+            }
+            
+            .video-controls {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            
+            .contact-btn {
+                min-width: 70px;
+                padding: 10px 15px;
+            }
+            
+            .contact-btn i {
+                font-size: 20px;
+            }
+            
+            .contact-btn span {
+                font-size: 12px;
+            }
+        }
+        
+        /* Aumento de fonte para modo de leitura facilitada */
+        .text-large {
+            font-size: 120% !important;
+        }
+        
+        .text-larger {
+            font-size: 150% !important;
+        }
+        
+        /* Estilo para modo daltonismo */
+        .color-blind {
+            --azul: #0072B2;
+            --vermelho: #D55E00;
+            --verde-campo: #009E73;
+            --amarelo: #F0E442;
+        }
+        
+        /* Indicadores visuais extras */
+        .visually-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+        
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+    </style>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
+    
+    <div class="container">
+        <div class="accessibility-controls">
+            <button class="accessibility-btn" id="increaseText" aria-label="Aumentar tamanho do texto">
+                <i class="fas fa-text-height"></i> A+
+            </button>
+            <button class="accessibility-btn" id="decreaseText" aria-label="Diminuir tamanho do texto">
+                <i class="fas fa-text-height"></i> A-
+            </button>
+            <button class="accessibility-btn" id="highContrast" aria-label="Alternar alto contraste">
+                <i class="fas fa-adjust"></i> Contraste
+            </button>
+            <button class="accessibility-btn" id="colorBlind" aria-label="Modo para daltonismo">
+                <i class="fas fa-palette"></i> Daltonismo
+            </button>
+            <button class="accessibility-btn" id="readAloud" aria-label="Ler conteúdo em voz alta">
+                <i class="fas fa-volume-up"></i> Ler
+            </button>
+        </div>
+        
+        <header>
+            <div class="match-info">
+                <div class="league">CAMPEONATO BRASILEIRO SÉRIE A</div>
+                <div class="match-date">25 de Agosto de 2023 - 16:00</div>
+                <div class="stadium">
+                    <i class="fas fa-stadium" aria-hidden="true"></i>
+                    <span>Maracanã, Rio de Janeiro</span>
+                </div>
+            </div>
+            
+            <div class="scoreboard">
+                <div class="team">
+                    <div class="team-emblem home" aria-label="Emblema do Flamengo"></div>
+                    <div class="team-name">Flamengo</div>
+                </div>
+                
+                <div class="score">3 - 0</div>
+                
+                <div class="match-time">
+                    <div class="time">FIM</div>
+                    <div class="period">DE JOGO</div>
+                </div>
+                
+                <div class="team">
+                    <div class="team-name">Palmeiras</div>
+                    <div class="team-emblem away" aria-label="Emblema do Palmeiras"></div>
+                </div>
+            </div>
+            
+            <div class="match-info">
+                <div class="weather">
+                    <i class="fas fa-sun" aria-hidden="true"></i>
+                    <span>28°C</span>
+                </div>
+                <div class="attendance">Público: 62.348</div>
+            </div>
+        </header>
+        
+        <main id="main-content" tabindex="-1">
+            <!-- Seção de Vídeo em Destaque -->
+            <div class="video-section">
+                <div class="video-header">
+                    <h2 class="video-title">
+                        <i class="fas fa-play-circle animated-icon beat"></i>
+                        Melhores Momentos: Flamengo 3 x 0 Palmeiras
+                    </h2>
+                    <button class="accessibility-btn">
+                        <i class="fas fa-closed-captioning"></i> Legendas
+                    </button>
+                </div>
+                
+                <div class="video-container">
+                    <iframe 
+                        class="video-player"
+                        src="https://www.youtube.com/embed/0R1AU9ZL3Y0" 
+                        title="FLAMENGO 3 X 0 PALMEIRAS | MELHORES MOMENTOS | 33ª RODADA BRASILEIRÃO 2023 | ge.globo" 
+                        frameborder="0" 
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                        referrerpolicy="strict-origin-when-cross-origin" 
+                        allowfullscreen>
+                    </iframe>
+                </div>
+                
+                <div class="video-controls">
+                    <button class="video-control-btn" id="playPauseBtn">
+                        <i class="fas fa-pause"></i> Pausar
+                    </button>
+                    <button class="video-control-btn" id="muteBtn">
+                        <i class="fas fa-volume-up"></i> Som
+                    </button>
+                    <button class="video-control-btn" id="rewindBtn">
+                        <i class="fas fa-backward"></i> Voltar 10s
+                    </button>
+                    <button class="video-control-btn" id="forwardBtn">
+                        <i class="fas fa-forward"></i> Avançar 10s
+                    </button>
+                </div>
+                
+                <div class="video-meta">
+                    <span><i class="fas fa-clock"></i> 10:24</span>
+                    <span><i class="fas fa-eye"></i> 24.8K visualizações</span>
+                </div>
+            </div>
+            
+            <div class="content">
+                <div class="field-container">
+                    <div class="soccer-field">
+                        <!-- Campo de futebol com marcações -->
+                        <div class="center-circle" aria-hidden="true"></div>
+                        <div class="center-spot" aria-hidden="true"></div>
+                        
+                        <div class="penalty-area left" aria-hidden="true"></div>
+                        <div class="penalty-area right" aria-hidden="true"></div>
+                        
+                        <div class="goal-area left" aria-hidden="true"></div>
+                        <div class="goal-area right" aria-hidden="true"></div>
+                        
+                        <div class="goal left" aria-hidden="true"></div>
+                        <div class="goal right" aria-hidden="true"></div>
+                        
+                        <!-- Jogadores (marcadores) -->
+                        <button class="player-marker home" style="top: 30%; left: 20%;" aria-label="Gabigol, atacante, camisa 9" data-player="1">9</button>
+                        <button class="player-marker home" style="top: 50%; left: 35%;" aria-label="Arrascaeta, meio-campo, camisa 14" data-player="2">14</button>
+                        <button class="player-marker home" style="top: 70%; left: 25%;" aria-label="Everton Ribeiro, meio-campo, camisa 7" data-player="3">7</button>
+                        <button class="player-marker home" style="top: 40%; left: 50%;" aria-label="Gerson, meio-campo, camisa 8" data-player="4">8</button>
+                        <button class="player-marker home" style="top: 60%; left: 60%;" aria-label="Bruno Henrique, atacante, camisa 27" data-player="5">27</button>
+                        
+                        <button class="player-marker away" style="top: 25%; left: 75%;" aria-label="Rony, atacante, camisa 10" data-player="6">10</button>
+                        <button class="player-marker away" style="top: 45%; left: 65%;" aria-label="Raphael Veiga, meio-campo, camisa 23" data-player="7">23</button>
+                        <button class="player-marker away" style="top: 65%; left: 80%;" aria-label="Dudu, atacante, camisa 7" data-player="8">7</button>
+                        <button class="player-marker away" style="top: 50%; left: 55%;" aria-label="Zé Rafael, meio-campo, camisa 8" data-player="9">8</button>
+                        <button class="player-marker away" style="top: 35%; left: 85%;" aria-label="Endrick, atacante, camisa 9" data-player="10">9</button>
+                        
+                        <!-- Bola (com animação) -->
+                        <div class="player-marker" style="top: 52%; left: 58%; background: var(--branco); border: none; width: 15px; height: 15px; box-shadow: 0 0 10px rgba(0,0,0,0.5);" aria-hidden="true" title="Bola"></div>
+                    </div>
+                </div>
+                
+                <div class="stats-panel">
+                    <div class="stats-header">
+                        <h2 class="stats-title">Estatísticas do Jogo</h2>
+                        <button class="stats-toggle" aria-expanded="false">Detalhes</button>
+                    </div>
+                    
+                    <div class="stats-content">
+                        <div class="stat-item" tabindex="0">
+                            <div class="stat-value">62%</div>
+                            <div class="stat-label">Posse de Bola</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill progress-home" style="width: 62%;" aria-hidden="true"></div>
+                            </div>
+                            <span class="sr-only">Flamengo: 62% de posse de bola</span>
+                        </div>
+                        
+                        <div class="stat-item" tabindex="0">
+                            <div class="stat-value">38%</div>
+                            <div class="stat-label">Posse de Bola</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill progress-away" style="width: 38%;" aria-hidden="true"></div>
+                            </div>
+                            <span class="sr-only">Palmeiras: 38% de posse de bola</span>
+                        </div>
+                        
+                        <div class="stat-item" tabindex="0">
+                            <div class="stat-value">15</div>
+                            <div class="stat-label">Finalizações</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill progress-home" style="width: 65%;" aria-hidden="true"></div>
+                            </div>
+                            <span class="sr-only">Flamengo: 15 finalizações</span>
+                        </div>
+                        
+                        <div class="stat-item" tabindex="0">
+                            <div class="stat-value">8</div>
+                            <div class="stat-label">Finalizações</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill progress-away" style="width: 35%;" aria-hidden="true"></div>
+                            </div>
+                            <span class="sr-only">Palmeiras: 8 finalizações</span>
+                        </div>
+                        
+                        <div class="stat-item" tabindex="0">
+                            <div class="stat-value">7</div>
+                            <div class="stat-label">Escanteios</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill progress-home" style="width: 64%;" aria-hidden="true"></div>
+                            </div>
+                            <span class="sr-only">Flamengo: 7 escanteios</span>
+                        </div>
+                        
+                        <div class="stat-item" tabindex="0">
+                            <div class="stat-value">4</div>
+                            <div class="stat-label">Escanteios</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill progress-away" style="width: 36%;" aria-hidden="true"></div>
+                            </div>
+                            <span class="sr-only">Palmeiras: 4 escanteios</span>
+                        </div>
+                        
+                        <div class="stat-item" tabindex="0">
+                            <div class="stat-value">4</div>
+                            <div class="stat-label">Faltas</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill progress-home" style="width: 36%;" aria-hidden="true"></div>
+                            </div>
+                            <span class="sr-only">Flamengo: 4 faltas</span>
+                        </div>
+                        
+                        <div class="stat-item" tabindex="0">
+                            <div class="stat-value">7</div>
+                            <div class="stat-label">Faltas</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill progress-away" style="width: 64%;" aria-hidden="true"></div>
+                            </div>
+                            <span class="sr-only">Palmeiras: 7 faltas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="player-stats">
+                        <h3>Jogador em Destaque</h3>
+                        <ul>
+                            <li>
+                                <span>Gabigol (FLA)</span>
+                                <span>3 finalizações, 2 gols</span>
+                            </li>
+                            <li>
+                                <span>Bruno Henrique (FLA)</span>
+                                <span>4 finalizações, 1 gol</span>
+                            </li>
+                            <li>
+                                <span>Arrascaeta (FLA)</span>
+                                <span>5 passes decisivos, 2 assistências</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="action-buttons">
+                <button class="btn" id="goalsBtn">
+                    <i class="fas fa-futbol animated-icon bounce"></i>
+                    <span>Gols</span>
+                </button>
+                
+                <button class="btn" id="cardsBtn">
+                    <i class="fas fa-yellow-card animated-icon shake"></i>
+                    <span>Cartões</span>
+                </button>
+                
+                <button class="btn" id="subsBtn">
+                    <i class="fas fa-exchange-alt animated-icon spin"></i>
+                    <span>Substituições</span>
+                </button>
+                
+                <button class="btn" id="statsBtn">
+                    <i class="fas fa-chart-bar animated-icon float"></i>
+                    <span>Estatísticas</span>
+                </button>
+                
+                <button class="btn" id="highlightsBtn">
+                    <i class="fas fa-star animated-icon pulse"></i>
+                    <span>Destaques</span>
+                </button>
+            </div>
+            
+            <!-- Seção de Contato -->
+            <div class="contact-section">
+                <h2 class="contact-title">Siga-nos nas Redes Sociais</h2>
+                <div class="contact-buttons">
+                    <a href="#" class="contact-btn" aria-label="Instagram">
+                        <i class="fab fa-instagram"></i>
+                        <span>Instagram</span>
+                    </a>
+                    <a href="#" class="contact-btn" aria-label="Twitter">
+                        <i class="fab fa-twitter"></i>
+                        <span>Twitter</span>
+                    </a>
+                    <a href="#" class="contact-btn" aria-label="WhatsApp">
+                        <i class="fab fa-whatsapp"></i>
+                        <span>WhatsApp</span>
+                    </a>
+                    <a href="#" class="contact-btn" aria-label="E-mail">
+                        <i class="fas fa-envelope"></i>
+                        <span>E-mail</span>
+                    </a>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal para detalhes do jogador -->
+    <div class="modal" id="playerModal" role="dialog" aria-labelledby="modalTitle" aria-modal="true">
+        <div class="modal-content">
+            <button class="close-modal" aria-label="Fechar modal">&times;</button>
+            <h2 id="modalTitle" class="visually-hidden">Detalhes do Jogador</h2>
+            <div class="player-detail">
+                <div class="player-photo" id="playerPhoto">
+                    <i class="fas fa-user" aria-hidden="true"></i>
+                </div>
+                <div class="player-info">
+                    <h3 class="player-name" id="playerName">Nome do Jogador</h3>
+                    <div class="player-position" id="playerPosition">Posição</div>
+                </div>
+                <div class="player-stats-grid">
+                    <div class="player-stat">
+                        <div class="player-stat-value" id="stat1">0</div>
+                        <div class="player-stat-label">Gols</div>
+                    </div>
+                    <div class="player-stat">
+                        <div class="player-stat-value" id="stat2">0</div>
+                        <div class="player-stat-label">Assistências</div>
+                    </div>
+                    <div class="player-stat">
+                        <div class="player-stat-value" id="stat3">0</div>
+                        <div class="player-stat-label">Passes</div>
+                    </div>
+                    <div class="player-stat">
+                        <div class="player-stat-value" id="stat4">0</div>
+                        <div class="player-stat-label">Finalizações</div>
+                    </div>
+                    <div class="player-stat">
+                        <div class="player-stat-value" id="stat5">0</div>
+                        <div class="player-stat-label">Desarmes</div>
+                    </div>
+                    <div class="player-stat">
+                        <div class="player-stat-value" id="stat6">0</div>
+                        <div class="player-stat-label">Km Rodados</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dados dos jogadores
+        const players = {
+            '1': { name: 'Gabriel Barbosa', position: 'Atacante', number: 9, team: 'home', stats: { goals: 2, assists: 0, passes: 22, shots: 3, tackles: 1, distance: 7.2 } },
+            '2': { name: 'Giorgian De Arrascaeta', position: 'Meio-Campo', number: 14, team: 'home', stats: { goals: 0, assists: 2, passes: 45, shots: 1, tackles: 2, distance: 9.8 } },
+            '3': { name: 'Everton Ribeiro', position: 'Meio-Campo', number: 7, team: 'home', stats: { goals: 0, assists: 0, passes: 38, shots: 3, tackles: 1, distance: 8.5 } },
+            '4': { name: 'Gerson', position: 'Meio-Campo', number: 8, team: 'home', stats: { goals: 0, assists: 0, passes: 32, shots: 0, tackles: 4, distance: 10.2 } },
+            '5': { name: 'Bruno Henrique', position: 'Atacante', number: 27, team: 'home', stats: { goals: 1, assists: 0, passes: 28, shots: 4, tackles: 0, distance: 8.7 } },
+            '6': { name: 'Rony', position: 'Atacante', number: 10, team: 'away', stats: { goals: 0, assists: 0, passes: 18, shots: 2, tackles: 1, distance: 7.5 } },
+            '7': { name: 'Raphael Veiga', position: 'Meio-Campo', number: 23, team: 'away', stats: { goals: 0, assists: 0, passes: 32, shots: 3, tackles: 2, distance: 9.3 } },
+            '8': { name: 'Dudu', position: 'Atacante', number: 7, team: 'away', stats: { goals: 0, assists: 0, passes: 25, shots: 1, tackles: 0, distance: 8.1 } },
+            '9': { name: 'Zé Rafael', position: 'Meio-Campo', number: 8, team: 'away', stats: { goals: 0, assists: 0, passes: 29, shots: 1, tackles: 3, distance: 9.6 } },
+            '10': { name: 'Endrick', position: 'Atacante', number: 9, team: 'away', stats: { goals: 0, assists: 0, passes: 15, shots: 1, tackles: 0, distance: 6.8 } }
+        };
+
+        // Elementos do DOM
+        const playerMarkers = document.querySelectorAll('.player-marker');
+        const modal = document.getElementById('playerModal');
+        const closeModal = document.querySelector('.close-modal');
+        const playerName = document.getElementById('playerName');
+        const playerPosition = document.getElementById('playerPosition');
+        const playerPhoto = document.getElementById('playerPhoto');
+        const modalTitle = document.getElementById('modalTitle');
+        const videoPlayer = document.querySelector('.video-player');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const muteBtn = document.getElementById('muteBtn');
+        const rewindBtn = document.getElementById('rewindBtn');
+        const forwardBtn = document.getElementById('forwardBtn');
+        
+        // Botões de ação
+        const goalsBtn = document.getElementById('goalsBtn');
+        const cardsBtn = document.getElementById('cardsBtn');
+        const subsBtn = document.getElementById('subsBtn');
+        const statsBtn = document.getElementById('statsBtn');
+        const highlightsBtn = document.getElementById('highlightsBtn');
+        
+        // Controles de acessibilidade
+        const increaseTextBtn = document.getElementById('increaseText');
+        const decreaseTextBtn = document.getElementById('decreaseText');
+        const highContrastBtn = document.getElementById('highContrast');
+        const colorBlindBtn = document.getElementById('colorBlind');
+        const readAloudBtn = document.getElementById('readAloud');
+        
+        // Adicionar eventos aos marcadores de jogadores
+        playerMarkers.forEach(marker => {
+            const playerId = marker.getAttribute('data-player');
+            if (playerId) {
+                marker.addEventListener('click', () => {
+                    showPlayerDetails(playerId);
+                });
+                
+                marker.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        showPlayerDetails(playerId);
+                    }
+                });
+            }
+        });
+        
+        // Fechar modal
+        closeModal.addEventListener('click', () => {
+            closePlayerModal();
+        });
+        
+        closeModal.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                closePlayerModal();
+            }
+        });
+        
+        // Fechar modal com ESC
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.style.display === 'flex') {
+                closePlayerModal();
+            }
+        });
+        
+        // Fechar modal clicando fora dele
+        modal.addEventListener('click', (event) => {
+            if (event.target === modal) {
+                closePlayerModal();
+            }
+        });
+        
+        function closePlayerModal() {
+            modal.style.display = 'none';
+            document.body.style.overflow = 'auto';
+            // Devolver o foco para o jogador que abriu o modal
+            const activePlayer = document.querySelector('.player-marker:focus');
+            if (activePlayer) activePlayer.focus();
+        }
+        
+        // Mostrar detalhes do jogador
+        function showPlayerDetails(playerId) {
+            const player = players[playerId];
+            if (player) {
+                playerName.textContent = player.name;
+                playerPosition.textContent = `${player.position} • Camisa ${player.number}`;
+                modalTitle.textContent = `Detalhes do Jogador: ${player.name}`;
+                
+                // Definir cor da foto baseado no time
+                playerPhoto.style.borderColor = player.team === 'home' ? 'var(--azul)' : 'var(--vermelho)';
+                
+                // Preencher estatísticas
+                document.getElementById('stat1').textContent = player.stats.goals;
+                document.getElementById('stat2').textContent = player.stats.assists;
+                document.getElementById('stat3').textContent = player.stats.passes;
+                document.getElementById('stat4').textContent = player.stats.shots;
+                document.getElementById('stat5').textContent = player.stats.tackles;
+                document.getElementById('stat6').textContent = player.stats.distance;
+                
+                modal.style.display = 'flex';
+                document.body.style.overflow = 'hidden';
+                closeModal.focus();
+            }
+        }
+        
+        // Controles de acessibilidade
+        increaseTextBtn.addEventListener('click', () => {
+            document.body.classList.add('text-large');
+            document.body.classList.remove('text-larger');
+            // Para usuários que precisam de texto ainda maior
+            if (document.body.classList.contains('text-large')) {
+                setTimeout(() => {
+                    document.body.classList.add('text-larger');
+                }, 300);
+            }
+        });
+        
+        decreaseTextBtn.addEventListener('click', () => {
+            document.body.classList.remove('text-large', 'text-larger');
+        });
+        
+        highContrastBtn.addEventListener('click', () => {
+            document.body.classList.toggle('high-contrast');
+            // Alterar texto do botão para refletir o estado
+            if (document.body.classList.contains('high-contrast')) {
+                highContrastBtn.innerHTML = '<i class="fas fa-adjust"></i> Contraste Normal';
+            } else {
+                highContrastBtn.innerHTML = '<i class="fas fa-adjust"></i> Alto Contraste';
+            }
+        });
+        
+        colorBlindBtn.addEventListener('click', () => {
+            document.body.classList.toggle('color-blind');
+            // Alterar texto do botão para refletir o estado
+            if (document.body.classList.contains('color-blind')) {
+                colorBlindBtn.innerHTML = '<i class="fas fa-palette"></i> Cores Normais';
+            } else {
+                colorBlindBtn.innerHTML = '<i class="fas fa-palette"></i> Daltonismo';
+            }
+        });
+        
+        readAloudBtn.addEventListener('click', () => {
+            // Implementação simplificada de leitura em voz alta
+            const contentToRead = document.querySelector('main').innerText;
+            if ('speechSynthesis' in window) {
+                const speech = new SpeechSynthesisUtterance(contentToRead);
+                speech.lang = 'pt-BR';
+                window.speechSynthesis.speak(speech);
+            } else {
+                alert('Seu navegador não suporta leitura de texto em voz alta.');
+            }
+        });
+        
+        // Controles de vídeo
+        playPauseBtn.addEventListener('click', () => {
+            // Esta funcionalidade seria implementada com a API do YouTube
+            // Em um cenário real, usaríamos a API do YouTube IFrame
+            alert('Controle de play/pause acionado. Em implementação real, isso controlaria o vídeo.');
+        });
+        
+        muteBtn.addEventListener('click', () => {
+            alert('Controle de mudo acionado. Em implementação real, isso mudaria o vídeo.');
+        });
+        
+        rewindBtn.addEventListener('click', () => {
+            alert('Retroceder 10 segundos. Em implementação real, isso retrocederia o vídeo.');
+        });
+        
+        forwardBtn.addEventListener('click', () => {
+            alert('Avançar 10 segundos. Em implementação real, isso avançaria o vídeo.');
+        });
+        
+        // Interatividade para os botões de ação
+        goalsBtn.addEventListener('click', function() {
+            this.classList.add('pulse');
+            setTimeout(() => {
+                this.classList.remove('pulse');
+            }, 500);
+            alert('Mostrando todos os gols do jogo!');
+        });
+        
+        cardsBtn.addEventListener('click', function() {
+            this.classList.add('pulse');
+            setTimeout(() => {
+                this.classList.remove('pulse');
+            }, 500);
+            alert('Mostrando cartões amarelos e vermelhos do jogo!');
+        });
+        
+        subsBtn.addEventListener('click', function() {
+            this.classList.add('pulse');
+            setTimeout(() => {
+                this.classList.remove('pulse');
+            }, 500);
+            alert('Mostrando todas as substituições do jogo!');
+        });
+        
+        statsBtn.addEventListener('click', function() {
+            this.classList.add('pulse');
+            setTimeout(() => {
+                this.classList.remove('pulse');
+            }, 500);
+            // Destaca todas as estatísticas
+            document.querySelectorAll('.stat-item').forEach(item => {
+                item.classList.add('highlight');
+                setTimeout(() => {
+                    item.classList.remove('highlight');
+                }, 1500);
+            });
+        });
+        
+        highlightsBtn.addEventListener('click', function() {
+            this.classList.add('pulse');
+            setTimeout(() => {
+                this.classList.remove('pulse');
+            }, 500);
+            // Destaca o jogador em destaque
+            document.querySelector('.player-stats').classList.add('highlight');
+            setTimeout(() => {
+                document.querySelector('.player-stats').classList.remove('highlight');
+            }, 1500);
+            alert('Mostrando jogadores em destaque!');
+        });
+        
+        // Animação da bola (movimento simples)
+        let ballDirection = 1;
+        const ball = document.querySelector('.player-marker[title="Bola"]');
+        
+        function animateBall() {
+            let currentTop = parseInt(ball.style.top);
+            let currentLeft = parseInt(ball.style.left);
+            
+            if (isNaN(currentTop)) currentTop = 52;
+            if (isNaN(currentLeft)) currentLeft = 58;
+            
+            // Movimento simples da bola
+            ball.style.top = (currentTop + (Math.random() * 0.4 - 0.2)) + '%';
+            ball.style.left = (currentLeft + (Math.random() * 0.4 - 0.2)) + '%';
+            
+            requestAnimationFrame(animateBall);
+        }
+        
+        // Iniciar animação da bola
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            animateBall();
+        }
+        
+        // Gerenciamento de foco para acessibilidade
+        document.addEventListener('keydown', (e) => {
+            // Tecla Tab - manter o foco dentro do modal quando aberto
+            if (e.key === 'Tab' && modal.style.display === 'flex') {
+                const focusableElements = modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+                if (focusableElements.length === 0) return;
+                
+                const firstElement = focusableElements[0];
+                const lastElement = focusableElements[focusableElements.length - 1];
+                
+                if (e.shiftKey) {
+                    if (document.activeElement === firstElement) {
+                        lastElement.focus();
+                        e.preventDefault();
+                    }
+                } else {
+                    if (document.activeElement === lastElement) {
+                        firstElement.focus();
+                        e.preventDefault();
+                    }
+                }
+            }
+        });
+        
+        // Adicionar animações aleatórias aos ícones dos jogadores
+        function addRandomAnimations() {
+            const animations = ['pulse', 'bounce', 'shake', 'spin', 'float'];
+            playerMarkers.forEach(marker => {
+                const randomAnimation = animations[Math.floor(Math.random() * animations.length)];
+                marker.classList.add(randomAnimation);
+                
+                // Remover a animação após um tempo
+                setTimeout(() => {
+                    marker.classList.remove(randomAnimation);
+                }, 2000);
+            });
+        }
+        
+        // Adicionar animações intermitentes
+        setInterval(addRandomAnimations, 10000);
+        
+        // Adicionar funcionalidade aos botões de contato
+        document.querySelectorAll('.contact-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const platform = this.querySelector('span').textContent;
+                alert(`Redirecionando para nosso ${platform}. Em um site real, isso abriria a página correspondente.`);
+            });
+        });
+    </script>
+</body>
+</html>
